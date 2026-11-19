@@ -1,119 +1,167 @@
-"""
-This module initializes and configures the FastAPI application.
-"""
+from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi.middleware.cors import CORSMiddleware 
+from app.models.pydantic.models import AgentInput
+from google.adk.sessions import DatabaseSessionService
+from google.adk.runners import Runner
+from app.agents.root_agent.agent import root_agent
+from google.genai import types
+from app.utils.utils import add_to_history, get_questions_general
+import json
 
-import os
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from config.logging_config import logger
-from config.settings import settings
+try:
+    load_dotenv() 
+except Exception as e:
+    raise HTTPException(status_code=500, detail=f"Error loading environment variables: {e}")
 
-# Routers
-from app.routes.context_generator import router as context_generator_router
-from app.routes.mcq_variation_generator import router as mcq_variation_generator_router
-from app.routes.msq_variation_generator import router as msq_variation_generator_router
-from app.routes.variable_randomizer import router as variable_randomizer_router
-from app.routes.variable_detector import router as variable_detector_router
-from app.routes.question_segmentation import router as question_segmentation_router
+api = FastAPI()
 
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("🔄 Application startup")
-    yield
-    logger.info("🔻 Application shutdown")
-
-app = FastAPI(
-    title=settings.APP_NAME,
-    description="A simple AI microservice with a ping endpoint and logging.",
-    version="1.0.0",
-    docs_url="/docs",
-    redoc_url=None,
-    openapi_url="/openapi.json",
-    contact={
-        "name": "Support",
-        "url": "https://example.com/support",
-        "email": "support@example.com"
-    },
-    license_info={
-        "name": "MIT",
-        "url": "https://opensource.org/licenses/MIT",
-    },
-    lifespan=lifespan
-)
-
-# ─────────────────────────────────────────────────────────────────────────────
-
-# 🌐 CORS configuration
-origins = [
-    "*"
-]
-
-app.add_middleware(
+# Enabling CORS for all origins
+api.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# 🧠 Register routers
-app.include_router(context_generator_router, prefix="",
-                   tags=["Context Generator"])
-app.include_router(mcq_variation_generator_router,
-                   prefix="", tags=["MCQ Variation Generator"])
-app.include_router(msq_variation_generator_router,
-                   prefix="", tags=["MSQ Variation Generator"])
-app.include_router(variable_detector_router, prefix="",
-                   tags=["Variable Detector"])
-app.include_router(variable_randomizer_router, prefix="",
-                   tags=["Variable Randomizer"])
-app.include_router(question_segmentation_router, prefix="",
-                   tags=["Question Segmentation"])
+db_url = "sqlite:///./my_agent_data.db"
+session_service = DatabaseSessionService(db_url=db_url)
 
-# ─────────────────────────────────────────────────────────────────────────────
+APP_NAME = "LUMEN_SLATE"
+        
+@api.post("/agent")
+async def main(agent_input: AgentInput):
+    
+    try:
+        initial_state = {
+            "user_id": agent_input.user_id,
+            "message_history": [],
+        }
 
-# ✅ Health check endpoint
+        existing_sessions = session_service.list_sessions(
+        app_name=APP_NAME,
+        user_id=agent_input.user_id,
+        )
 
+        if existing_sessions and len(existing_sessions.sessions) > 0:
+            SESSION_ID = existing_sessions.sessions[0].id
+            print(f"Continuing existing session: {SESSION_ID}")
+        else:
+            new_session = session_service.create_session(
+                app_name=APP_NAME,
+                user_id=agent_input.user_id,
+                state=initial_state,
+            )
+            SESSION_ID = new_session.id
+            print(f"Created new session: {SESSION_ID}")
 
-@app.get(
-    "/ping",
-    summary="Ping API",
-    description="Returns a simple ping response.",
-    response_description="A JSON object with a pong message.",
-)
-def ping():
-    """
-    Handles the GET request for the ping endpoint.
+        runner = Runner(
+            agent=root_agent,
+            app_name=APP_NAME,
+            session_service=session_service,
+        )
 
-    Returns:
-        dict: A JSON object with a pong message.
-    """
-    logger.info("Ping endpoint was accessed")
-    return {"message": "pong"}
-
-# ✅ Root endpoint
-
-
-@app.get("/", tags=["Root"])
-async def root():
-    return {"message": f"{settings.APP_NAME} is running."}
-
-# ✅ Log each request
+        user_message = agent_input.query.strip()
 
 
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    logger.info(f"📥 {request.method} {request.url}")
-    response = await call_next(request)
-    logger.info(f"📤 Status code: {response.status_code}")
-    return response
+        content = types.Content(role="user", parts=[types.Part(text=agent_input.query)])
 
-# ✅ Run via CLI: python main.py (for local testing)
-if __name__ == "__main__":
-    import uvicorn
-    port = int(os.getenv("PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)
+        try:
+            async for event in runner.run_async(user_id=agent_input.user_id, session_id=SESSION_ID, new_message=content):
+                if event.is_final_response():
+                    if event.content and event.content.parts:
+                        agent_message = event.content.parts[0].text.strip()
+                        
+                        if agent_message:
+                            # Check if the response is JSON
+                            try:
+                                parsed_json = json.loads(agent_message)
+                                
+                                # Check if it's an assignment_generator_general type
+                                if isinstance(parsed_json, dict) and 'questions_requested' in parsed_json:
+                                    # Check if any of the questions have type "assignment_generator_general"
+                                    questions_requested = parsed_json.get('questions_requested', [])
+                                    if any(q.get('type') == 'assignment_generator_general' for q in questions_requested):
+                                        # Handle assignment generation
+                                        print("Processing assignment generation request...")
+                                        questions_result = get_questions_general(parsed_json)
+                                        
+                                        if questions_result.get('status') == 'success':
+                                            final_agent_message = questions_result.get('agent_response', agent_message)
+                                        else:
+                                            final_agent_message = questions_result.get('agent_response', "Error generating questions")
+                                        
+                                        response = {
+                                            "agent_response": final_agent_message,
+                                            "user_id": agent_input.user_id,
+                                            "session_id": SESSION_ID,
+                                            "type": "assignment_generated",
+                                            "data": questions_result.get('data', {})
+                                        }
+                                        
+                                        # Store the final formatted message in history
+                                        agent_message = final_agent_message
+                                    else:
+                                        # Regular JSON response
+                                        response = {
+                                            "agent_response": agent_message,
+                                            "user_id": agent_input.user_id,
+                                            "session_id": SESSION_ID
+                                        }
+                                else:
+                                    # Regular JSON response
+                                    response = {
+                                        "agent_response": agent_message,
+                                        "user_id": agent_input.user_id,
+                                        "session_id": SESSION_ID
+                                    }
+                                    
+                            except json.JSONDecodeError:
+                                # Not JSON, handle as regular text response
+                                response = {
+                                    "agent_response": agent_message,
+                                    "user_id": agent_input.user_id,
+                                    "session_id": SESSION_ID
+                                }
+
+                        else:
+                            # Empty response
+                            response = {
+                                "agent_response": "No response generated",
+                                "user_id": agent_input.user_id,
+                                "session_id": SESSION_ID
+                            }
+                            agent_message = "No response generated"
+
+                        # Add messages to history
+                        try:
+                            await add_to_history(user_message, 'user', user_id=agent_input.user_id, session_id=SESSION_ID, app_name=APP_NAME, session_service=session_service)
+                        except Exception as history_error:
+                            print(f"Error adding user message to history: {history_error}")
+
+                        try:
+                            await add_to_history(agent_message, 'agent', user_id=agent_input.user_id, session_id=SESSION_ID, app_name=APP_NAME, session_service=session_service)
+                        except Exception as history_error:
+                            print(f"Error adding agent message to history: {history_error}")
+                        
+                        return response
+                    
+        except Exception as e:
+            print(f"Error during agent call: {e}")
+            raise HTTPException(status_code=500, detail=f"Agent processing error: {str(e)}")
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error processing request: {str(e)}")
+
+print("API is running.")
+
+
+
+
+
+
+
+
+
+
+

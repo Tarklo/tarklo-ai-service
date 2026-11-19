@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-from app.protos import ai_service_pb2 as app_dot_protos_dot_ai__service__pb2
+import ai_service_pb2 as ai__service__pb2
 
 GRPC_GENERATED_VERSION = '1.73.0'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + f' but the generated code in app/protos/ai_service_pb2_grpc.py depends on'
+        + f' but the generated code in ai_service_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -36,33 +36,38 @@ class AIServiceStub(object):
         """
         self.GenerateContext = channel.unary_unary(
                 '/ai_service.AIService/GenerateContext',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.GenerateContextRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.GenerateContextResponse.FromString,
+                request_serializer=ai__service__pb2.GenerateContextRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.GenerateContextResponse.FromString,
                 _registered_method=True)
         self.DetectVariables = channel.unary_unary(
                 '/ai_service.AIService/DetectVariables',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.VariableDetectorRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.VariableDetectorResponse.FromString,
+                request_serializer=ai__service__pb2.VariableDetectorRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.VariableDetectorResponse.FromString,
                 _registered_method=True)
         self.SegmentQuestion = channel.unary_unary(
                 '/ai_service.AIService/SegmentQuestion',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.QuestionSegmentationRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.QuestionSegmentationResponse.FromString,
+                request_serializer=ai__service__pb2.QuestionSegmentationRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.QuestionSegmentationResponse.FromString,
                 _registered_method=True)
         self.GenerateMCQVariations = channel.unary_unary(
                 '/ai_service.AIService/GenerateMCQVariations',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.MCQRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.MCQVariation.FromString,
+                request_serializer=ai__service__pb2.MCQRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.MCQVariation.FromString,
                 _registered_method=True)
         self.GenerateMSQVariations = channel.unary_unary(
                 '/ai_service.AIService/GenerateMSQVariations',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.MSQRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.MSQVariation.FromString,
+                request_serializer=ai__service__pb2.MSQRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.MSQVariation.FromString,
                 _registered_method=True)
         self.FilterAndRandomize = channel.unary_unary(
                 '/ai_service.AIService/FilterAndRandomize',
-                request_serializer=app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerRequest.SerializeToString,
-                response_deserializer=app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerResponse.FromString,
+                request_serializer=ai__service__pb2.FilterAndRandomizerRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.FilterAndRandomizerResponse.FromString,
+                _registered_method=True)
+        self.Agent = channel.unary_unary(
+                '/ai_service.AIService/Agent',
+                request_serializer=ai__service__pb2.AgentRequest.SerializeToString,
+                response_deserializer=ai__service__pb2.AgentResponse.FromString,
                 _registered_method=True)
 
 
@@ -105,38 +110,49 @@ class AIServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Agent(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'GenerateContext': grpc.unary_unary_rpc_method_handler(
                     servicer.GenerateContext,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.GenerateContextRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.GenerateContextResponse.SerializeToString,
+                    request_deserializer=ai__service__pb2.GenerateContextRequest.FromString,
+                    response_serializer=ai__service__pb2.GenerateContextResponse.SerializeToString,
             ),
             'DetectVariables': grpc.unary_unary_rpc_method_handler(
                     servicer.DetectVariables,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.VariableDetectorRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.VariableDetectorResponse.SerializeToString,
+                    request_deserializer=ai__service__pb2.VariableDetectorRequest.FromString,
+                    response_serializer=ai__service__pb2.VariableDetectorResponse.SerializeToString,
             ),
             'SegmentQuestion': grpc.unary_unary_rpc_method_handler(
                     servicer.SegmentQuestion,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.QuestionSegmentationRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.QuestionSegmentationResponse.SerializeToString,
+                    request_deserializer=ai__service__pb2.QuestionSegmentationRequest.FromString,
+                    response_serializer=ai__service__pb2.QuestionSegmentationResponse.SerializeToString,
             ),
             'GenerateMCQVariations': grpc.unary_unary_rpc_method_handler(
                     servicer.GenerateMCQVariations,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.MCQRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.MCQVariation.SerializeToString,
+                    request_deserializer=ai__service__pb2.MCQRequest.FromString,
+                    response_serializer=ai__service__pb2.MCQVariation.SerializeToString,
             ),
             'GenerateMSQVariations': grpc.unary_unary_rpc_method_handler(
                     servicer.GenerateMSQVariations,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.MSQRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.MSQVariation.SerializeToString,
+                    request_deserializer=ai__service__pb2.MSQRequest.FromString,
+                    response_serializer=ai__service__pb2.MSQVariation.SerializeToString,
             ),
             'FilterAndRandomize': grpc.unary_unary_rpc_method_handler(
                     servicer.FilterAndRandomize,
-                    request_deserializer=app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerRequest.FromString,
-                    response_serializer=app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerResponse.SerializeToString,
+                    request_deserializer=ai__service__pb2.FilterAndRandomizerRequest.FromString,
+                    response_serializer=ai__service__pb2.FilterAndRandomizerResponse.SerializeToString,
+            ),
+            'Agent': grpc.unary_unary_rpc_method_handler(
+                    servicer.Agent,
+                    request_deserializer=ai__service__pb2.AgentRequest.FromString,
+                    response_serializer=ai__service__pb2.AgentResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -164,8 +180,8 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/GenerateContext',
-            app_dot_protos_dot_ai__service__pb2.GenerateContextRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.GenerateContextResponse.FromString,
+            ai__service__pb2.GenerateContextRequest.SerializeToString,
+            ai__service__pb2.GenerateContextResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -191,8 +207,8 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/DetectVariables',
-            app_dot_protos_dot_ai__service__pb2.VariableDetectorRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.VariableDetectorResponse.FromString,
+            ai__service__pb2.VariableDetectorRequest.SerializeToString,
+            ai__service__pb2.VariableDetectorResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -218,8 +234,8 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/SegmentQuestion',
-            app_dot_protos_dot_ai__service__pb2.QuestionSegmentationRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.QuestionSegmentationResponse.FromString,
+            ai__service__pb2.QuestionSegmentationRequest.SerializeToString,
+            ai__service__pb2.QuestionSegmentationResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -245,8 +261,8 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/GenerateMCQVariations',
-            app_dot_protos_dot_ai__service__pb2.MCQRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.MCQVariation.FromString,
+            ai__service__pb2.MCQRequest.SerializeToString,
+            ai__service__pb2.MCQVariation.FromString,
             options,
             channel_credentials,
             insecure,
@@ -272,8 +288,8 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/GenerateMSQVariations',
-            app_dot_protos_dot_ai__service__pb2.MSQRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.MSQVariation.FromString,
+            ai__service__pb2.MSQRequest.SerializeToString,
+            ai__service__pb2.MSQVariation.FromString,
             options,
             channel_credentials,
             insecure,
@@ -299,8 +315,35 @@ class AIService(object):
             request,
             target,
             '/ai_service.AIService/FilterAndRandomize',
-            app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerRequest.SerializeToString,
-            app_dot_protos_dot_ai__service__pb2.FilterAndRandomizerResponse.FromString,
+            ai__service__pb2.FilterAndRandomizerRequest.SerializeToString,
+            ai__service__pb2.FilterAndRandomizerResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Agent(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai_service.AIService/Agent',
+            ai__service__pb2.AgentRequest.SerializeToString,
+            ai__service__pb2.AgentResponse.FromString,
             options,
             channel_credentials,
             insecure,

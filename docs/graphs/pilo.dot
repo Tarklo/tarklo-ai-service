@@ -1,0 +1,24 @@
+// Workflow Visualization
+digraph {
+	graph [bgcolor="#F8FAFC" fontname=Helvetica nodesep=0.5 pad=0.5 ranksep=0.8 splines=spline]
+	node [color="#94A3B8" fillcolor="#FFFFFF" fontcolor="#0F172A" fontname=Helvetica fontsize=12 margin="0.25,0.15" penwidth=1.5 shape=rect style="rounded,filled"]
+	edge [arrowhead=vee arrowsize=0.7 color="#64748B" fontcolor="#475569" fontname=Helvetica fontsize=10 penwidth=1.2]
+	intake [label=<<FONT COLOR="#42A5F5" POINT-SIZE="14">✦</FONT> intake> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Agent]
+	gather_context [label=<<FONT COLOR="#10B981" POINT-SIZE="14">ƒ</FONT> gather_context> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Function]
+	tutor [label=<<FONT COLOR="#42A5F5" POINT-SIZE="14">✦</FONT> tutor> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Agent]
+	guard [label=<<FONT COLOR="#42A5F5" POINT-SIZE="14">✦</FONT> guard> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Agent]
+	check [label=<<FONT COLOR="#10B981" POINT-SIZE="14">ƒ</FONT> check<br/><br/><FONT POINT-SIZE="10">⚠️ [NO DEFAULT]</FONT>> fillcolor="#FFFFFF" height=1.2 margin="0.0,0.0" shape=diamond style=filled tooltip=Function width=0.8]
+	escalation [label=<<FONT COLOR="#42A5F5" POINT-SIZE="14">✦</FONT> escalation> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Agent]
+	finish [label=<<FONT COLOR="#10B981" POINT-SIZE="14">ƒ</FONT> finish> fillcolor="#FFFFFF" style="rounded,filled" tooltip=Function]
+	__START__ [label=START color="#059669" fillcolor="#10B981" fixedsize=true fontcolor="#0F172A" fontname="Helvetica-Bold" shape=oval style=filled width=0.9]
+	__START__ -> intake [label=""]
+	intake -> gather_context [label=""]
+	gather_context -> tutor [label=""]
+	tutor -> guard [label=""]
+	guard -> check [label=""]
+	check -> tutor [label="  LEAK"]
+	check -> escalation [label="  OK"]
+	escalation -> finish [label=""]
+	__END__ [label=END color="#DC2626" fillcolor="#EF4444" fixedsize=true fontcolor="#0F172A" fontname="Helvetica-Bold" shape=oval style=filled width=0.9]
+	finish -> __END__
+}

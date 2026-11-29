@@ -1,10 +1,14 @@
-.PHONY: install dev test lint fmt openapi
+.PHONY: install dev dev-offline test lint fmt openapi graphs
 
 install:
 	uv sync
 
 dev:
 	uv run uvicorn app.main:app --reload --port 8090
+
+# No keys needed: every model is the scripted fake, which echoes messages back.
+dev-offline:
+	TEXT_PROVIDER=fake uv run uvicorn app.main:app --reload --port 8090
 
 test:
 	uv run pytest
@@ -19,3 +23,7 @@ fmt:
 
 openapi:
 	uv run python -m scripts.export_openapi
+
+# docs/graphs/*.dot always; *.svg and *.png need Graphviz (sudo apt install graphviz).
+graphs:
+	uv run python -m scripts.export_graphs

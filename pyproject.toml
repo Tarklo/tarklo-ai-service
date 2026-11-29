@@ -5,12 +5,16 @@ description = "Tarklo AI service: Zuro and Pilo replies for tarklo-server"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.165.0",
+    "google-adk[extensions]>=2.15.1",
+    "litellm>=1.84",
+    "mcp>=2.3.0",
     "pydantic-settings>=2.16.3",
     "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
+    "graphviz>=0.21",
     "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",

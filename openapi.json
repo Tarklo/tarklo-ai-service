@@ -36,8 +36,19 @@
           "zuro"
         ],
         "summary": "Reply",
+        "description": "Zuro's reply to the teacher's message, streamed as SSE (see docs/streaming.md).",
         "operationId": "reply_v1_zuro_reply_post",
         "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Token"
+            }
+          },
           {
             "name": "x-internal-token",
             "in": "header",
@@ -84,10 +95,1090 @@
           }
         }
       }
+    },
+    "/v1/pilo/reply": {
+      "post": {
+        "tags": [
+          "pilo"
+        ],
+        "summary": "Reply",
+        "description": "Pilo's hint for the student's message, streamed as SSE (see docs/streaming.md).",
+        "operationId": "reply_v1_pilo_reply_post",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PiloReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/variants": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Makes number variants of a question: changes only the values, keeps the method, and works out each new answer exactly.",
+        "operationId": "run_variants",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__variants__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__variants__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/splitter": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Splits a long question into parts (a), (b), (c) with marks and marking points for each.",
+        "operationId": "run_splitter",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__splitter__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__splitter__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/marking": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Suggests marks for students' answers against the teacher's marking points.",
+        "operationId": "run_marking",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__marking__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__marking__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/extractor": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Reads a PDF or photo of questions and returns them as editable draft questions.",
+        "operationId": "run_extractor",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__extractor__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__extractor__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/doubt_reply": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Drafts the teacher's reply to a student's doubt, ready to edit and send.",
+        "operationId": "run_doubt_reply",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__doubt_reply__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__doubt_reply__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/doubt_groups": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Reads a group of doubts on one question and explains where and why students get stuck.",
+        "operationId": "run_doubt_groups",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__doubt_groups__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__doubt_groups__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/report_narrator": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Writes a short, honest reading of a class, chapter or student report from its numbers.",
+        "operationId": "run_report_narrator",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__report_narrator__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__report_narrator__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/notes": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Writes a short nudge to a student or a note to a parent from given facts.",
+        "operationId": "run_notes",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__notes__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__notes__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/mistakes": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Explains to a student where their marks went on a marked piece of work and how to fix it.",
+        "operationId": "run_mistakes",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__mistakes__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__mistakes__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/attendance": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Turns a spoken attendance transcript into present, absent and unsure students.",
+        "operationId": "run_attendance",
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__attendance__Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__agents__attendance__Output"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/practice-sets": {
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Create Practice Set",
+        "description": "Plan, draft, check and review a practice set. Nothing is saved.",
+        "operationId": "build_practice_set",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "system",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Token"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeProposal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available for this agent (code ai_unavailable)"
+          },
+          "502": {
+            "description": "The model answered in the wrong shape (code bad_model_output)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnswerIn": {
+        "properties": {
+          "answerId": {
+            "type": "string",
+            "title": "Answerid"
+          },
+          "studentId": {
+            "type": "string",
+            "title": "Studentid",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The student's answer, as typed or transcribed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answerId",
+          "text"
+        ],
+        "title": "AnswerIn"
+      },
+      "Attachment": {
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "title": "Mimetype"
+          },
+          "data": {
+            "type": "string",
+            "title": "Data",
+            "description": "base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mimeType",
+          "data"
+        ],
+        "title": "Attachment"
+      },
+      "CardItem": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "title": "Difficulty"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "text",
+          "points",
+          "difficulty",
+          "type"
+        ],
+        "title": "CardItem"
+      },
+      "ChatLine": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "teacher"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "ChatLine"
+      },
       "ChatTurn": {
         "properties": {
           "role": {
@@ -110,6 +1201,160 @@
         ],
         "title": "ChatTurn"
       },
+      "ContextChip": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "class",
+              "student",
+              "assignment",
+              "document"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "ContextChip"
+      },
+      "DoubtIn": {
+        "properties": {
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "studentName",
+          "text"
+        ],
+        "title": "DoubtIn"
+      },
+      "DraftQuestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Type"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "answerIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerindex"
+          },
+          "answerIndices": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Answerindices"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "Answer if printed in the file, else empty",
+            "default": ""
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "medium",
+                  "hard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence",
+            "description": "low when the text was hard to read",
+            "default": "medium"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "DraftQuestion"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -122,6 +1367,499 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Item": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "What was missing, in one sentence"
+          },
+          "fix": {
+            "type": "string",
+            "title": "Fix",
+            "description": "What to do next time, in one sentence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "lost",
+          "why",
+          "fix"
+        ],
+        "title": "Item"
+      },
+      "MarkedQuestion": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "As shown to the student, e.g. '3' or '3b'"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "maxMarks": {
+            "type": "number",
+            "title": "Maxmarks"
+          },
+          "marks": {
+            "type": "number",
+            "title": "Marks"
+          },
+          "studentAnswer": {
+            "type": "string",
+            "title": "Studentanswer",
+            "default": ""
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "missedPoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missedpoints",
+            "description": "Marking points the teacher didn't tick"
+          },
+          "teacherFeedback": {
+            "type": "string",
+            "title": "Teacherfeedback",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "text",
+          "maxMarks",
+          "marks"
+        ],
+        "title": "MarkedQuestion"
+      },
+      "MarkingPoint": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "What a full answer must show, e.g. 'States Snell's law'"
+          },
+          "points": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Points",
+            "description": "Marks this point is worth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "points"
+        ],
+        "title": "MarkingPoint"
+      },
+      "Part": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "'a', 'b', 'c' \u2026"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "points": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Points"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Type",
+            "default": "subjective"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "Expected answer or key result for this part",
+            "default": ""
+          },
+          "markingPoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Markingpoints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "text",
+          "points"
+        ],
+        "title": "Part"
+      },
+      "PiloReplyRequest": {
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "title": "Chatid"
+          },
+          "userId": {
+            "type": "string",
+            "title": "Userid"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PiloTurn"
+            },
+            "type": "array",
+            "title": "History",
+            "default": []
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "assignmentId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignmentid"
+          },
+          "questionId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questionid"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "chatId",
+          "userId",
+          "message"
+        ],
+        "title": "PiloReplyRequest"
+      },
+      "PiloTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "pilo"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "PiloTurn"
+      },
+      "PracticeProposal": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "card": {
+            "$ref": "#/components/schemas/QuestionsCard"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic"
+        ],
+        "title": "PracticeProposal"
+      },
+      "PracticeQuestion": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "new"
+            ],
+            "title": "Source"
+          },
+          "bankQuestionId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bankquestionid",
+            "description": "Set when taken from a bank"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Type"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "points": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Points",
+            "default": 1
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "title": "Difficulty",
+            "default": "medium"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "answerIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerindex"
+          },
+          "answerIndices": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Answerindices"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "default": ""
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "markingPoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Markingpoints"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula",
+            "description": "New numeric questions: the expression giving the answer",
+            "default": ""
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "Values used in `formula`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "source",
+          "type",
+          "text"
+        ],
+        "title": "PracticeQuestion"
+      },
+      "PracticeRequest": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic",
+            "description": "What to practise, e.g. 'sign convention in lens formula'"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 5
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "mixed"
+            ],
+            "title": "Difficulty",
+            "default": "mixed"
+          },
+          "types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "mcq",
+                "msq",
+                "nat",
+                "subjective",
+                "fill_blank",
+                "match",
+                "ordering"
+              ]
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "Allowed types; empty = any"
+          },
+          "bankIds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Bankids",
+            "description": "Banks to search; empty = all"
+          },
+          "classId": {
+            "type": "string",
+            "title": "Classid",
+            "default": ""
+          },
+          "studentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Studentids",
+            "description": "Who the set is for, if known"
+          },
+          "context": {
+            "type": "string",
+            "title": "Context",
+            "description": "Why: a doubt-group summary, weak marking points from a report, etc.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic"
+        ],
+        "title": "PracticeRequest"
+      },
+      "QuestionsCard": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "questions",
+            "title": "Kind",
+            "default": "questions"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CardItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "title": "QuestionsCard"
       },
       "ReplyRequest": {
         "properties": {
@@ -144,6 +1882,14 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "context": {
+            "items": {
+              "$ref": "#/components/schemas/ContextChip"
+            },
+            "type": "array",
+            "title": "Context",
+            "default": []
           }
         },
         "type": "object",
@@ -153,6 +1899,121 @@
           "message"
         ],
         "title": "ReplyRequest"
+      },
+      "RosterEntry": {
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "title": "Studentid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "roll": {
+            "type": "string",
+            "title": "Roll",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "studentId",
+          "name"
+        ],
+        "title": "RosterEntry"
+      },
+      "Suggestion": {
+        "properties": {
+          "met": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Met",
+            "description": "Indexes (from 0) of the marking points the answer meets"
+          },
+          "suggestedMark": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Suggestedmark"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback",
+            "description": "One line for the student, under 25 words"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence",
+            "description": "low, medium or high",
+            "default": "medium"
+          },
+          "answerId": {
+            "type": "string",
+            "title": "Answerid"
+          },
+          "studentId": {
+            "type": "string",
+            "title": "Studentid",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "suggestedMark",
+          "feedback",
+          "answerId"
+        ],
+        "title": "Suggestion"
+      },
+      "Theme": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "A few words, e.g. 'Sign of the focal length'"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count"
+          },
+          "example": {
+            "type": "string",
+            "title": "Example",
+            "description": "One short quote from a doubt",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "Theme"
+      },
+      "Unsure": {
+        "properties": {
+          "heard": {
+            "type": "string",
+            "title": "Heard",
+            "description": "The name or roll number as heard"
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidates",
+            "description": "studentIds it might be"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heard"
+        ],
+        "title": "Unsure"
       },
       "ValidationError": {
         "properties": {
@@ -193,6 +2054,845 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Variable": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value",
+            "description": "The value in the original question"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Values must be a multiple of this, e.g. 1 or 0.5"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision",
+            "description": "Decimal places for answers"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "Variable"
+      },
+      "Variant": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The question with the new values"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula",
+            "description": "The expression used to get the answer",
+            "default": ""
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "answerIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerindex"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked",
+            "description": "True once the answer was re-computed and matched",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "values",
+          "text",
+          "answer"
+        ],
+        "title": "Variant"
+      },
+      "app__agents__attendance__Input": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "title": "Transcript",
+            "description": "What the teacher said, e.g. 'sab present hain except Riya'"
+          },
+          "roster": {
+            "items": {
+              "$ref": "#/components/schemas/RosterEntry"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Roster"
+          },
+          "defaultStatus": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent",
+              "none"
+            ],
+            "title": "Defaultstatus",
+            "description": "Status for students not mentioned, if the teacher didn't say",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "roster"
+        ],
+        "title": "Input"
+      },
+      "app__agents__attendance__Output": {
+        "properties": {
+          "present": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Present",
+            "description": "studentIds"
+          },
+          "absent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Absent",
+            "description": "studentIds"
+          },
+          "unsure": {
+            "items": {
+              "$ref": "#/components/schemas/Unsure"
+            },
+            "type": "array",
+            "title": "Unsure"
+          },
+          "unmentioned": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmentioned",
+            "description": "studentIds not placed"
+          }
+        },
+        "type": "object",
+        "title": "Output"
+      },
+      "app__agents__doubt_groups__Input": {
+        "properties": {
+          "className": {
+            "type": "string",
+            "title": "Classname"
+          },
+          "assignmentTitle": {
+            "type": "string",
+            "title": "Assignmenttitle",
+            "default": ""
+          },
+          "questionText": {
+            "type": "string",
+            "title": "Questiontext",
+            "default": ""
+          },
+          "doubts": {
+            "items": {
+              "$ref": "#/components/schemas/DoubtIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Doubts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "className",
+          "doubts"
+        ],
+        "title": "Input"
+      },
+      "app__agents__doubt_groups__Output": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One or two sentences: where they stop and why"
+          },
+          "stuckStep": {
+            "type": "string",
+            "title": "Stuckstep",
+            "description": "The exact step most students stop at",
+            "default": ""
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            },
+            "type": "array",
+            "title": "Themes"
+          },
+          "reteach": {
+            "type": "string",
+            "title": "Reteach",
+            "description": "One concrete thing to re-teach in the next class",
+            "default": ""
+          },
+          "practiceTopic": {
+            "type": "string",
+            "title": "Practicetopic",
+            "description": "Topic for a short practice set, if one would help",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "title": "Output"
+      },
+      "app__agents__doubt_reply__Input": {
+        "properties": {
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "doubtText": {
+            "type": "string",
+            "title": "Doubttext"
+          },
+          "questionText": {
+            "type": "string",
+            "title": "Questiontext",
+            "description": "The assignment question the doubt is about, if any",
+            "default": ""
+          },
+          "studentAnswer": {
+            "type": "string",
+            "title": "Studentanswer",
+            "default": ""
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "thread": {
+            "items": {
+              "$ref": "#/components/schemas/ChatLine"
+            },
+            "type": "array",
+            "title": "Thread",
+            "description": "Earlier messages, oldest first"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "hi",
+                  "hinglish"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Reply language; default: match the student"
+          }
+        },
+        "type": "object",
+        "required": [
+          "studentName",
+          "doubtText"
+        ],
+        "title": "Input"
+      },
+      "app__agents__doubt_reply__Output": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply",
+            "description": "The draft reply, in the teacher's voice"
+          },
+          "suggestsPractice": {
+            "type": "boolean",
+            "title": "Suggestspractice",
+            "description": "True if a short practice set would help more than a reply",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply"
+        ],
+        "title": "Output"
+      },
+      "app__agents__extractor__Input": {
+        "properties": {
+          "fileBase64": {
+            "type": "string",
+            "title": "Filebase64",
+            "description": "The file, base64-encoded"
+          },
+          "mimeType": {
+            "type": "string",
+            "title": "Mimetype",
+            "description": "application/pdf, image/png, image/jpeg, image/webp"
+          },
+          "fileName": {
+            "type": "string",
+            "title": "Filename",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "description": "Anything the teacher said about the file",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "fileBase64",
+          "mimeType"
+        ],
+        "title": "Input"
+      },
+      "app__agents__extractor__Output": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "description": "Anything skipped or unclear",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Output"
+      },
+      "app__agents__marking__Input": {
+        "properties": {
+          "questionText": {
+            "type": "string",
+            "title": "Questiontext"
+          },
+          "maxMarks": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Maxmarks"
+          },
+          "markingPoints": {
+            "items": {
+              "$ref": "#/components/schemas/MarkingPoint"
+            },
+            "type": "array",
+            "title": "Markingpoints"
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionText",
+          "maxMarks",
+          "answers"
+        ],
+        "title": "Input"
+      },
+      "app__agents__marking__Output": {
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "failed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed",
+            "description": "answerIds the model couldn't mark"
+          }
+        },
+        "type": "object",
+        "title": "Output"
+      },
+      "app__agents__mistakes__Input": {
+        "properties": {
+          "studentName": {
+            "type": "string",
+            "title": "Studentname",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/MarkedQuestion"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Questions"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "hinglish"
+            ],
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions"
+        ],
+        "title": "Input"
+      },
+      "app__agents__mistakes__Output": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One encouraging sentence on where the marks went"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "focus": {
+            "type": "string",
+            "title": "Focus",
+            "description": "The one habit or topic that would win back most marks",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "title": "Output"
+      },
+      "app__agents__notes__Input": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "nudge",
+              "reminder",
+              "parent_note"
+            ],
+            "title": "Kind"
+          },
+          "studentName": {
+            "type": "string",
+            "title": "Studentname",
+            "default": ""
+          },
+          "className": {
+            "type": "string",
+            "title": "Classname",
+            "default": ""
+          },
+          "teacherName": {
+            "type": "string",
+            "title": "Teachername",
+            "default": ""
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "What to say, e.g. 'Refraction test due Friday'"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "hi",
+              "hinglish"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "app",
+              "sms",
+              "whatsapp"
+            ],
+            "title": "Channel",
+            "default": "app"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Input"
+      },
+      "app__agents__notes__Output": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "A short title, for app notifications",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Output"
+      },
+      "app__agents__report_narrator__Input": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "class",
+              "chapter",
+              "student"
+            ],
+            "title": "Scope"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Class, chapter or student name"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "description": "The report's numbers as the server computed them: averages, trend, chapters, weak marking points, recent work"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "name",
+          "data"
+        ],
+        "title": "Input"
+      },
+      "app__agents__report_narrator__Output": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "title": "Headline",
+            "description": "One sentence, the most useful thing to know"
+          },
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Up to 3 short supporting points"
+          },
+          "nextStep": {
+            "type": "string",
+            "title": "Nextstep",
+            "description": "One thing the teacher could do next",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "headline"
+        ],
+        "title": "Output"
+      },
+      "app__agents__splitter__Input": {
+        "properties": {
+          "questionText": {
+            "type": "string",
+            "title": "Questiontext"
+          },
+          "totalPoints": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Totalpoints"
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Questiontype",
+            "default": "subjective"
+          },
+          "idealAnswer": {
+            "type": "string",
+            "title": "Idealanswer",
+            "default": ""
+          },
+          "markingPoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Markingpoints"
+          },
+          "maxParts": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 2.0,
+            "title": "Maxparts",
+            "default": 4
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionText",
+          "totalPoints"
+        ],
+        "title": "Input"
+      },
+      "app__agents__splitter__Output": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "pointsMatch": {
+            "type": "boolean",
+            "title": "Pointsmatch",
+            "description": "Do the parts' marks add up to the total?",
+            "default": true
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Output"
+      },
+      "app__agents__variants__Input": {
+        "properties": {
+          "questionText": {
+            "type": "string",
+            "title": "Questiontext",
+            "description": "The question, with the variable values as written"
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "msq",
+              "nat",
+              "subjective",
+              "fill_blank",
+              "match",
+              "ordering"
+            ],
+            "title": "Questiontype",
+            "default": "nat"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "The original answer, e.g. '12.5' or the correct option text"
+          },
+          "variables": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "type": "object",
+            "title": "Variables",
+            "description": "Name \u2192 value and limits, e.g. {'u': {'value': 10}}"
+          },
+          "answerFormula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerformula",
+            "description": "How the answer follows from the variables, e.g. 'u + a*t'"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "MCQ options, if any"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionText",
+          "answer"
+        ],
+        "title": "Input"
+      },
+      "app__agents__variants__Output": {
+        "properties": {
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            },
+            "type": "array",
+            "title": "Variants"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped",
+            "description": "Why any variant was dropped"
+          }
+        },
+        "type": "object",
+        "title": "Output"
       }
     }
   }

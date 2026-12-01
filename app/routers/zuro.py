@@ -5,6 +5,7 @@ session. Both follow docs/streaming.md.
 """
 
 import hmac
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, WebSocket, status
@@ -92,8 +93,25 @@ def _token_ok(given: str | None) -> bool:
     return bool(given) and hmac.compare_digest(given, settings.internal_token)
 
 
+def _chips(raw: str) -> list[dict]:
+    """The chat's attached context, as tarklo-server sends it (a JSON list), or none."""
+    if not raw:
+        return []
+    try:
+        chips = json.loads(raw)
+    except ValueError:
+        return []
+    out = []
+    for c in chips if isinstance(chips, list) else []:
+        try:
+            out.append(ContextChip.model_validate(c).model_dump())
+        except ValueError:
+            continue
+    return out
+
+
 @live_router.websocket("/live")
-async def live_session(ws: WebSocket, chatId: str, userId: str) -> None:  # noqa: N803
+async def live_session(ws: WebSocket, chatId: str, userId: str, context: str = "") -> None:  # noqa: N803
     """Zuro by voice on Gemini Live. Protocol in docs/streaming.md."""
     if not _token_ok(ws.headers.get("x-internal-token")):
         await ws.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -109,7 +127,7 @@ async def live_session(ws: WebSocket, chatId: str, userId: str) -> None:  # noqa
         ws,
         node=agent,
         user_id=userId,
-        state=zuro_graph.chat_state([], chatId),
+        state=zuro_graph.chat_state(_chips(context), chatId),
         user_token=ws.headers.get("x-user-token", ""),
         chat_key=f"zuro:{chatId}",
     )

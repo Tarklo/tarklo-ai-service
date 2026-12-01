@@ -273,3 +273,11 @@ def test_zuro_tool_names_are_unique():
     names = [getattr(t, "name", getattr(t, "__name__", "")) for t in zuro_agent().tools]
     dupes = {n for n in names if names.count(n) > 1}
     assert not dupes, dupes
+
+
+def test_live_context_chips_are_read_and_bad_ones_dropped():
+    from app.routers.zuro import _chips
+
+    raw = '[{"kind":"class","id":"7","label":"10 B"},{"kind":"planet","id":"x","label":"Mars"}]'
+    assert _chips(raw) == [{"kind": "class", "id": "7", "label": "10 B"}]
+    assert _chips("") == [] and _chips("not json") == [] and _chips('{"kind":"class"}') == []

@@ -10,6 +10,7 @@ Tools:
 """
 
 import inspect
+import logging
 from datetime import datetime
 from functools import cache
 from typing import Any
@@ -20,9 +21,10 @@ from google.adk.tools.function_tool import FunctionTool
 from google.adk.tools.tool_context import ToolContext
 
 from app.agents.registry import AGENTS, AgentOutputError, run_agent
-from app.graphs.practice import PracticeRequest, build_practice_set
+from app.graphs.practice import PracticeProposal, PracticeRequest, build_practice_set
 from app.prompts import prompt
 from app.providers import live_model, text_model
+from app.runtime import background
 from app.runtime.sse import register_step_labels
 from app.tools import bank
 from app.tools import zuro as teacher
@@ -32,6 +34,7 @@ from app.tools.server import USER_TOKEN
 TEXT_NAME = "zuro"
 LIVE_NAME = "zuro_live"
 IST = ZoneInfo("Asia/Kolkata")
+log = logging.getLogger(__name__)
 
 # Agents Zuro can call. The extractor needs an uploaded file, so it's used from the API only.
 AGENT_TOOLS = (
@@ -100,20 +103,93 @@ def agent_tool(name: str) -> FunctionTool:
     return FunctionTool(tool)
 
 
+PRACTICE_STEP = "Building a practice set in the background"
+
+
 async def make_practice_set(request: PracticeRequest, tool_context: ToolContext) -> Any:
     """Build a practice set (picked from the banks, checked, balanced) for weak topics.
 
-    Nothing is saved: show the questions with show_card and create the assignment only after
-    the teacher agrees.
+    It takes about a minute, so it runs in the background and returns status "started" at
+    once. Tell the teacher in one line that it is being built, that it will appear in this chat
+    and they will get a notification in the bell when it is ready, and that they don't need to
+    wait. Do not call show_card or add_step for it. Nothing is saved as an assignment: create
+    one only when the teacher later asks to assign the set.
     """
     if isinstance(request, dict):
         request = PracticeRequest.model_validate(request)
-    proposal = await build_practice_set(
-        request,
-        user_id=_user_id(tool_context),
-        user_token=tool_context.state.get(USER_TOKEN, ""),
+    user_id = _user_id(tool_context)
+    token = tool_context.state.get(USER_TOKEN, "")
+    chat_id = tool_context.state.get(background.CHAT_ID)
+    if not chat_id:
+        # No stored chat to deliver to: build it now and hand it back.
+        proposal = await build_practice_set(request, user_id=user_id, user_token=token)
+        return proposal.model_dump(by_alias=True, mode="json")
+    background.spawn(
+        practice_job(request, chat_id=str(chat_id), user_id=user_id, user_token=token),
+        name=f"practice:{chat_id}",
     )
-    return proposal.model_dump(by_alias=True, mode="json")
+    return {
+        "status": "started",
+        "step": PRACTICE_STEP,
+        "topic": request.topic,
+        "note": "Running in the background. The set will appear in this chat and the teacher "
+        "gets a bell notification when it is ready, usually within a minute.",
+    }
+
+
+async def practice_job(
+    request: PracticeRequest, *, chat_id: str, user_id: str, user_token: str
+) -> None:
+    """Build the set, then save it into the chat and notify the teacher, success or not."""
+    topic = request.topic.strip() or "your topic"
+    try:
+        proposal = await build_practice_set(request, user_id=user_id, user_token=user_token)
+    except Exception as e:  # noqa: BLE001 - the teacher must hear about any failure
+        log.exception("practice set for chat %s failed", chat_id)
+        reason = str(e) if isinstance(e, AgentOutputError) else "something went wrong"
+        await background.post_result(
+            chat_id=chat_id,
+            user_id=user_id,
+            text=f"I couldn't build the practice set on {topic}: {reason}. Ask me to try again.",
+            title=f"Practice set on {topic} didn't finish",
+            body="Open the chat to try again.",
+        )
+        return
+    await background.post_result(
+        chat_id=chat_id,
+        user_id=user_id,
+        text=practice_text(proposal),
+        steps=["Built a practice set"],
+        card=proposal.card.model_dump(by_alias=True, mode="json") if proposal.card.items else None,
+        title=f"Practice set ready: {proposal.topic or topic}",
+        body=practice_body(proposal),
+    )
+
+
+def practice_text(p: PracticeProposal) -> str:
+    """The chat message for a finished set. It names the bank question ids, because later turns
+    only see the chat's text and need them to create the assignment."""
+    n = len(p.questions)
+    if n == 0:
+        lines = [f"I couldn't find questions for a practice set on {p.topic}."]
+        lines += p.warnings
+        return " ".join(lines)
+    lines = [f"Your practice set on {p.topic} is ready: {n} question{'s' if n != 1 else ''}."]
+    if p.summary:
+        lines.append(p.summary)
+    lines += p.warnings
+    banked = [f"#{q.bank_question_id} ({q.type})" for q in p.questions if q.bank_question_id]
+    if banked:
+        lines.append("From your banks: " + ", ".join(banked) + ".")
+    lines.append("Ask me to assign it and say which class.")
+    return " ".join(lines)
+
+
+def practice_body(p: PracticeProposal) -> str:
+    n = len(p.questions)
+    if n == 0:
+        return "No questions matched. Open the chat for details."
+    return f"{n} question{'s' if n != 1 else ''}, ready to review and assign."
 
 
 def tools() -> list[Any]:
@@ -158,11 +234,15 @@ def reset_cache() -> None:
     zuro_live_agent.cache_clear()
 
 
-def chat_state(context: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """Session state the supervisor prompt reads: today's date and the attached context chips."""
+def chat_state(context: list[dict[str, Any]] | None, chat_id: str = "") -> dict[str, Any]:
+    """Session state: today's date and the attached context chips (the supervisor prompt reads
+    them), and the chat id, where background work delivers its result."""
     chips = context or []
     rendered = "; ".join(f"{c.get('kind')} {c.get('label')} (id {c.get('id')})" for c in chips)
-    return {
+    state = {
         "today": datetime.now(IST).strftime("%A %d %B %Y, %H:%M IST"),
         "chat_context": rendered or "nothing",
     }
+    if chat_id:
+        state[background.CHAT_ID] = chat_id
+    return state

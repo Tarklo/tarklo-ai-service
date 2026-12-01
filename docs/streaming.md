@@ -86,3 +86,32 @@ Service → client:
   - `{"type": "interrupted"}`: stop playback now (the teacher barged in)
   - `{"type": "turn_complete"}`: Zuro finished this turn
   - `{"type": "error", "code", "message"}`
+
+## Background work (practice sets)
+
+`make_practice_set` takes about a minute, so in a stored chat (text or voice) it does not hold the
+reply or the call open. The tool returns `{"status": "started", "step": "Building a practice set in
+the background", ...}` at once; the stream shows that as a `step`, and Zuro tells the teacher the set
+will arrive in the chat and the bell. The job runs detached in this process
+(`app/runtime/background.py`), so it carries on after the reply ends, the call is hung up or the page
+is closed.
+
+When it finishes (or fails) the ai-service posts the result to tarklo-server:
+
+```
+POST {TARKLO_SERVER_URL}/api/v1/internal/zuro/results
+X-Internal-Token: <INTERNAL_TOKEN>
+{"chatId": 7, "userId": "<uuid>", "text": "Your practice set on ... is ready: ...",
+ "steps": ["Built a practice set"], "card": {"kind": "questions", "items": [...]},
+ "title": "Practice set ready: lens formula", "body": "5 questions, ready to review and assign."}
+```
+
+tarklo-server saves it as a Zuro message in that chat (only if the chat is the user's) and puts a
+`zuro` notification in the bell linking to `/zuro?chat=7`. The app's bell follows
+`GET /api/v1/notifications/stream` (Server-Sent Events, one `notifications` event with
+`{"unread", "latestId"}` whenever either changes), so it updates without a reload. The message text
+lists the bank question ids ("From your banks: #12 (mcq), ..."), because later turns see only the
+chat's text and need them to create the assignment, which still goes through the read-back and yes.
+
+Jobs live in memory: restarting the ai-service loses any still running. A request with no stored
+chat (the bare `/v1/practice-sets` API) still builds inline and returns the proposal.

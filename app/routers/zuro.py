@@ -61,7 +61,7 @@ async def _reply_events(req: ReplyRequest, user_token: str):
         user_id=req.user_id,
         message=user_content(req.message),
         history=turns(req.history),
-        state=zuro_graph.chat_state([c.model_dump() for c in req.context]),
+        state=zuro_graph.chat_state([c.model_dump() for c in req.context], req.chat_id),
         user_token=user_token,
         chat_key=f"zuro:{req.chat_id}",
     )
@@ -109,7 +109,7 @@ async def live_session(ws: WebSocket, chatId: str, userId: str) -> None:  # noqa
         ws,
         node=agent,
         user_id=userId,
-        state=zuro_graph.chat_state([]),
+        state=zuro_graph.chat_state([], chatId),
         user_token=ws.headers.get("x-user-token", ""),
         chat_key=f"zuro:{chatId}",
     )

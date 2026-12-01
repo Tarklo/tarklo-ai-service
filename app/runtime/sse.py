@@ -72,7 +72,13 @@ def tool_payloads(event: Event) -> list[tuple[str, dict[str, Any]]]:
             out.append(("step", {"text": STEP_LABELS[call.name]}))
     for resp in event.get_function_responses():
         body = resp.response if isinstance(resp.response, dict) else {}
-        if resp.name in SLOW_TOOLS:
+        if resp.name in SLOW_TOOLS and body.get("status") == "started":
+            # Handed to a background job (app/runtime/background.py): nothing is made yet. The
+            # result lands in the chat later, with a bell notification.
+            out.append(
+                ("step", {"text": str(body.get("step") or "Working on it in the background")})
+            )
+        elif resp.name in SLOW_TOOLS:
             out.append(("step", {"text": STEP_LABELS[resp.name]}))
             # What a slow tool made (a practice set) goes on screen as soon as it exists, so the
             # teacher can look at it before saying yes, whether or not the model calls show_card.

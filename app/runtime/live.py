@@ -9,8 +9,10 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -23,7 +25,7 @@ from app.providers.specs import ProviderError
 from app.runtime import pending
 from app.runtime.runner import APP_NAME, runner_for, sessions
 from app.runtime.sse import slow_calls, tool_payloads
-from app.tools.confirm import PENDING
+from app.tools.confirm import PENDING, VOICE
 from app.tools.server import USER_TOKEN
 
 log = logging.getLogger(__name__)
@@ -70,6 +72,92 @@ def event_messages(event: Event) -> list[bytes | dict[str, Any]]:
     return out
 
 
+# ---- Notes from background work, spoken during an open call ----
+
+# How long after the teacher's last words a note waits, so Zuro doesn't cut them off.
+HEARD_GAP_S = 1.5
+NOTE_PREFIX = "[Background result, not the teacher] "
+
+
+@dataclass
+class LiveSlot:
+    """One open voice call: its request queue and whether Zuro is free to speak.
+
+    Zuro is busy from its first output of a turn until turn_complete (or an interruption), and
+    for HEARD_GAP_S after the teacher's last words. A note that arrives while Zuro is busy waits
+    and goes out as soon as it is free.
+    """
+
+    queue: Any
+    in_turn: bool = False
+    heard_at: float = 0.0
+    notes: list[str] = field(default_factory=list)
+    _timer: Any = None
+
+    def idle(self, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        return not self.in_turn and now - self.heard_at >= HEARD_GAP_S
+
+    def observe(self, event: Event) -> None:
+        """Keeps track of the turn from one live event, and sends waiting notes once free."""
+        if event.input_transcription and event.input_transcription.text:
+            self.heard_at = time.monotonic()
+        model_out = bool(event.output_transcription and event.output_transcription.text) or bool(
+            event.content and event.content.role == "model" and event.content.parts
+        )
+        if model_out:
+            self.in_turn = True
+        if event.turn_complete or event.interrupted:
+            self.in_turn = False
+            self.flush()
+
+    def note(self, text: str) -> None:
+        self.notes.append(text)
+        self.flush()
+
+    def flush(self) -> None:
+        if not self.notes or self.in_turn:
+            return
+        wait = HEARD_GAP_S - (time.monotonic() - self.heard_at)
+        if wait > 0:
+            # The teacher just spoke: try again once the gap has passed.
+            if self._timer is None:
+                loop = asyncio.get_running_loop()
+                self._timer = loop.call_later(wait, self._retry)
+            return
+        text = "\n".join(self.notes)
+        self.notes.clear()
+        self.in_turn = True  # Zuro is about to answer the note.
+        self.queue.send_content(
+            types.Content(role="user", parts=[types.Part(text=NOTE_PREFIX + text)])
+        )
+
+    def _retry(self) -> None:
+        self._timer = None
+        self.flush()
+
+    def close(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+
+# Open calls by chat key ("zuro:<chatId>"). One process holds both the calls and the background
+# jobs (a single uvicorn worker); with more workers a note would be missed and the bell still
+# carries the result.
+_open: dict[str, LiveSlot] = {}
+
+
+def announce(chat_key: str, text: str) -> bool:
+    """Has Zuro say `text` in the open call for this chat, when it is free. False when there is
+    no open call (the teacher left; the bell tells them instead)."""
+    slot = _open.get(chat_key)
+    if slot is None:
+        return False
+    slot.note(text)
+    return True
+
+
 async def bridge(
     ws: WebSocket,
     *,
@@ -81,12 +169,14 @@ async def bridge(
     runner: LiveRunner | None = None,
 ) -> None:
     """Run one live session until the client ends it or disconnects. `ws` is already accepted."""
-    seed = {**state, USER_TOKEN: user_token, PENDING: pending.load(chat_key)}
+    seed = {**state, USER_TOKEN: user_token, PENDING: pending.load(chat_key), VOICE: True}
     session = await sessions.create_session(
         app_name=APP_NAME, user_id=user_id, session_id=uuid.uuid4().hex, state=seed
     )
     queue = LiveRequestQueue()
     runner = runner or runner_for(node)
+    slot = LiveSlot(queue)
+    _open[chat_key] = slot
 
     async def upstream() -> None:
         """Client → model."""
@@ -118,6 +208,7 @@ async def bridge(
             live_request_queue=queue,
             run_config=live_run_config(),
         ):
+            slot.observe(event)
             for item in event_messages(event):
                 if isinstance(item, bytes):
                     await ws.send_bytes(item)
@@ -136,6 +227,9 @@ async def bridge(
         log.exception("live session failed")
         await _send_error(ws, "ai_unavailable", "Voice is unavailable right now.")
     finally:
+        slot.close()
+        if _open.get(chat_key) is slot:
+            del _open[chat_key]
         queue.close()
         for task in (up, down):
             task.cancel()

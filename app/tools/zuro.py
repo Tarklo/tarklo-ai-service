@@ -8,13 +8,14 @@ call returns a read-back, and only a second call with confirmed=true and the sam
 runs it.
 """
 
+from types import SimpleNamespace
 from typing import Any, Literal
 
 from google.adk.tools.tool_context import ToolContext
 
 from app.runtime.sse import register_step_labels
 from app.tools.confirm import gate
-from app.tools.server import call
+from app.tools.server import USER_TOKEN, call
 
 ItemType = Literal["mcq", "msq", "nat", "subjective", "fill_blank", "match", "ordering", "group"]
 AttendanceStatus = Literal["present", "late", "absent"]
@@ -331,3 +332,28 @@ register_step_labels(
         "home_today": "Checked your day",
     }
 )
+
+
+WRITES = {f.__name__: f for f in WRITE_TOOLS}
+
+
+async def run_approved(action: str, args: dict[str, Any], user_token: str) -> Any:
+    """Carry out a write the teacher approved in the chat: a voice-call proposal.
+
+    No model is involved. It goes through the same gate as a text chat (read back, then
+    confirmed), so the same checks and the same tarklo-server call run, as the teacher.
+    """
+    fn = WRITES.get(action)
+    if fn is None:
+        return {"error": f"unknown action {action!r}"}
+    params = dict(args)
+    if action == "save_attendance":
+        # The proposal stores sorted (student, status) pairs; the tool takes two lists.
+        records = params.pop("records", [])
+        params["student_ids"] = [r[0] for r in records]
+        params["statuses"] = [r[1] for r in records]
+    ctx = SimpleNamespace(state={USER_TOKEN: user_token})
+    read_back = await fn(**params, tool_context=ctx)
+    if not isinstance(read_back, dict) or read_back.get("status") != "needs_confirmation":
+        return read_back  # an argument the tool refuses (e.g. no due date)
+    return await fn(**params, tool_context=ctx, confirmed=True)

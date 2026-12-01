@@ -5,6 +5,8 @@ Events (each is `event: <name>` and one JSON `data:` line), see docs/streaming.m
   step                {"text"}                 something the agent did ("Searched the Physics bank")
   card                {"kind", "items"}        the result card
   needs_confirmation  {"actionId", "readBack"} a write waiting for the user's yes
+  proposal            {"actionId", "action", "args", "readBack"}  voice only: a write to approve
+                      in the chat after the call (tarklo-server saves it as an approval card)
   escalation          {"summary"}              Pilo suggests sending this to the teacher
   done                {"text", "steps", "card", "sources", "escalation"}
   error               {"code", "message"}      code "ai_unavailable" or "internal"
@@ -87,6 +89,18 @@ def tool_payloads(event: Event) -> list[tuple[str, dict[str, Any]]]:
                 out.append(
                     ("card", {"kind": card.get("kind", "questions"), "items": card["items"]})
                 )
+        if body.get("status") == "proposed":
+            out.append(
+                (
+                    "proposal",
+                    {
+                        "actionId": body.get("action_id"),
+                        "action": body.get("action"),
+                        "args": body.get("args", {}),
+                        "readBack": body.get("read_back"),
+                    },
+                )
+            )
         if body.get("status") == "needs_confirmation":
             out.append(
                 (

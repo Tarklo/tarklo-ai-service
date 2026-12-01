@@ -24,7 +24,7 @@ from app.agents.registry import AGENTS, AgentOutputError, run_agent
 from app.graphs.practice import PracticeProposal, PracticeRequest, build_practice_set
 from app.prompts import prompt
 from app.providers import live_model, text_model
-from app.runtime import background
+from app.runtime import background, live
 from app.runtime.sse import register_step_labels
 from app.tools import bank
 from app.tools import zuro as teacher
@@ -143,7 +143,17 @@ async def practice_job(
     """Build the set, then save it into the chat and notify the teacher, success or not."""
     topic = request.topic.strip() or "your topic"
     try:
-        proposal = await build_practice_set(request, user_id=user_id, user_token=user_token)
+        try:
+            proposal = await build_practice_set(request, user_id=user_id, user_token=user_token)
+        except Exception as e:  # noqa: BLE001
+            if not rate_limited(e):
+                raise
+            # The model's per-minute quota ran out mid-build: wait for it to reset, then once more.
+            log.warning(
+                "practice set for chat %s hit the rate limit; retrying in a minute", chat_id
+            )
+            await background.pause(QUOTA_WAIT_S)
+            proposal = await build_practice_set(request, user_id=user_id, user_token=user_token)
     except Exception as e:  # noqa: BLE001 - the teacher must hear about any failure
         log.exception("practice set for chat %s failed", chat_id)
         reason = str(e) if isinstance(e, AgentOutputError) else "something went wrong"
@@ -153,6 +163,11 @@ async def practice_job(
             text=f"I couldn't build the practice set on {topic}: {reason}. Ask me to try again.",
             title=f"Practice set on {topic} didn't finish",
             body="Open the chat to try again.",
+        )
+        live.announce(
+            f"zuro:{chat_id}",
+            f"The practice set on {topic} couldn't be built. Tell the teacher in one short "
+            "sentence, and that they can ask you to try again.",
         )
         return
     await background.post_result(
@@ -164,6 +179,27 @@ async def practice_job(
         title=f"Practice set ready: {proposal.topic or topic}",
         body=practice_body(proposal),
     )
+    n = len(proposal.questions)
+    live.announce(
+        f"zuro:{chat_id}",
+        f"The practice set on {proposal.topic or topic} is ready: {n} question"
+        f"{'s' if n != 1 else ''}, saved in this chat. Tell the teacher in one short sentence, "
+        "and that they can look at it and assign it after the call. Don't read the questions.",
+    )
+
+
+QUOTA_WAIT_S = 60
+
+
+def rate_limited(e: BaseException) -> bool:
+    """Whether e (or what caused it) is the model saying "too many requests" (429)."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if getattr(e, "code", None) == 429 or "RESOURCE_EXHAUSTED" in str(e):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
 
 
 def practice_text(p: PracticeProposal) -> str:

@@ -82,7 +82,12 @@ Service → client:
   - `{"type": "working", "tool"}`: a slow tool (`make_practice_set`, the specialist agents) has started
     and the voice goes quiet until it returns. Clear it on the next step, card, needs_confirmation,
     transcript_out, interrupted, error or turn_complete. Live only; never in the text stream
-  - `{"type": "needs_confirmation", "actionId", "readBack"}`
+  - `{"type": "needs_confirmation", "actionId", "readBack"}` (text chat only now; see below)
+  - `{"type": "proposal", "actionId", "action", "args", "readBack"}`: in a call nothing is ever
+    changed. A write tool returns status "proposed" and Zuro says it's waiting for approval in the
+    chat after the call. tarklo-server saves each proposal as a Zuro message with an `approval`
+    card; the teacher approves or rejects it there (`POST /zuro/chats/{chatId}/approvals/{actionId}`),
+    and approving runs exactly that action through `POST /v1/zuro/actions/run`, with no model.
   - `{"type": "interrupted"}`: stop playback now (the teacher barged in)
   - `{"type": "turn_complete"}`: Zuro finished this turn
   - `{"type": "error", "code", "message"}`
@@ -112,6 +117,12 @@ tarklo-server saves it as a Zuro message in that chat (only if the chat is the u
 `{"unread", "latestId"}` whenever either changes), so it updates without a reload. The message text
 lists the bank question ids ("From your banks: #12 (mcq), ..."), because later turns see only the
 chat's text and need them to create the assignment, which still goes through the read-back and yes.
+
+If the teacher is still in a voice call for that chat when the job finishes, Zuro also says so
+out loud: the job hands a note to the open call (`app/runtime/live.py` `announce`), which waits
+until Zuro has finished its sentence and the teacher has paused (1.5 s) and then sends it to the
+model as a message starting "[Background result, not the teacher]". If the call has ended, only
+the bell tells them. Open calls are tracked per process (one uvicorn worker).
 
 Jobs live in memory: restarting the ai-service loses any still running. A request with no stored
 chat (the bare `/v1/practice-sets` API) still builds inline and returns the proposal.

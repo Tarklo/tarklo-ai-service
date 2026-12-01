@@ -10,6 +10,7 @@ from google.adk.models.anthropic_llm import AnthropicLlm
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.google_llm import Gemini
 from google.adk.models.lite_llm import LiteLlm
+from google.genai import types
 
 from app.config import Settings, get_settings
 from app.providers.fake import FakeLlm
@@ -49,6 +50,18 @@ TOOL_ROLES = {"zuro", "variants", "practice_generator", "practice_verifier"}
 VISION_ROLES = {"extractor", "pilo_intake"}
 
 
+# A rate limit (429) or a hiccup (5xx) waits and tries again instead of failing the reply: the
+# free AI Studio tier allows 15 requests a minute per model, and one practice set makes 5 to 9.
+# 2 s doubling to 30 s across 6 attempts covers the minute the quota resets in.
+GEMINI_RETRY = types.HttpRetryOptions(
+    attempts=6,
+    initial_delay=2.0,
+    max_delay=30.0,
+    exp_base=2.0,
+    http_status_codes=[429, 500, 502, 503, 504],
+)
+
+
 def spec_for(role: str, settings: Settings | None = None) -> ModelSpec:
     if role not in ROLES:
         raise ProviderError(f"unknown model role {role!r}")
@@ -75,7 +88,7 @@ def build_model(spec: ModelSpec, settings: Settings, role: str = "*") -> BaseLlm
     match spec.provider:
         case "gemini":
             kwargs = gemini_client_kwargs(settings.text_gemini_backend, settings)
-            return Gemini(model=spec.model, client_kwargs=kwargs)
+            return Gemini(model=spec.model, client_kwargs=kwargs, retry_options=GEMINI_RETRY)
         case "anthropic":
             from anthropic import AsyncAnthropic
 

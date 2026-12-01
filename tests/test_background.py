@@ -16,6 +16,14 @@ from app.runtime import background, live
 from app.tools.server import USER_TOKEN
 
 
+@pytest.fixture(autouse=True)
+def spoken(monkeypatch):
+    """What practice jobs say into an open voice call (none is open in these tests)."""
+    said: list[tuple[str, str]] = []
+    monkeypatch.setattr(live, "announce", lambda key, text: said.append((key, text)) or False)
+    return said
+
+
 @pytest.fixture
 def server(monkeypatch):
     """A fake tarklo-server that records background results. Set `.statuses` to script replies."""
@@ -197,3 +205,70 @@ def test_without_a_chat_the_set_is_built_inline(monkeypatch, server):
 
 def test_post_result_retries_server_errors_only(server):
     asyncio.run(_test_post_result_retries_server_errors_only(server))
+
+
+class _Quota(Exception):
+    code = 429
+
+
+def test_rate_limit_is_spotted_through_wrapping():
+    try:
+        try:
+            raise _Quota("429 RESOURCE_EXHAUSTED")
+        except _Quota as inner:
+            raise RuntimeError("agent failed") from inner
+    except RuntimeError as outer:
+        assert zuro.rate_limited(outer)
+    assert not zuro.rate_limited(ValueError("bad shape"))
+
+
+async def _test_a_rate_limited_build_waits_and_tries_once_more(monkeypatch, server):
+    calls = []
+
+    async def build(req, **_):
+        calls.append(1)
+        if len(calls) == 1:
+            raise _Quota("429 RESOURCE_EXHAUSTED")
+        return proposal()
+
+    monkeypatch.setattr(zuro, "build_practice_set", build)
+    await zuro.make_practice_set(REQ, ctx())
+    await background.drain()
+    assert len(calls) == 2
+    [sent] = server.got
+    assert sent["title"] == "Practice set ready: lens formula"
+
+
+def test_a_rate_limited_build_waits_and_tries_once_more(monkeypatch, server):
+    asyncio.run(_test_a_rate_limited_build_waits_and_tries_once_more(monkeypatch, server))
+
+
+def test_a_finished_set_is_also_said_in_an_open_call(monkeypatch, server, spoken):
+    async def build(req, **_):
+        return proposal()
+
+    monkeypatch.setattr(zuro, "build_practice_set", build)
+
+    async def run():
+        await zuro.make_practice_set(REQ, ctx())
+        await background.drain()
+
+    asyncio.run(run())
+    [(key, text)] = spoken
+    assert key == "zuro:7"
+    assert "lens formula is ready: 2 questions" in text
+
+
+def test_a_failed_set_is_said_too(monkeypatch, server, spoken):
+    async def build(req, **_):
+        raise AgentOutputError("bad shape")
+
+    monkeypatch.setattr(zuro, "build_practice_set", build)
+
+    async def run():
+        await zuro.make_practice_set(REQ, ctx())
+        await background.drain()
+
+    asyncio.run(run())
+    [(key, text)] = spoken
+    assert key == "zuro:7" and "couldn't be built" in text

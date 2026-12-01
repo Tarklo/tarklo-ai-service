@@ -6,7 +6,7 @@ session. Both follow docs/streaming.md.
 
 import hmac
 import json
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, WebSocket, status
 from fastapi.responses import StreamingResponse
@@ -18,6 +18,7 @@ from app.providers.specs import ProviderError
 from app.runtime import live
 from app.runtime.runner import Turn, run, user_content
 from app.runtime.sse import reply_stream, sse
+from app.tools import zuro as teacher_tools
 
 router = APIRouter(prefix="/v1/zuro", tags=["zuro"])
 # The WebSocket checks X-Internal-Token itself, so it sits outside the HTTP auth dependency.
@@ -84,6 +85,24 @@ async def reply(
     return StreamingResponse(
         _reply_events(req, x_user_token), media_type="text/event-stream", headers=SSE_HEADERS
     )
+
+
+class ApprovedAction(BaseModel):
+    action: str
+    args: dict[str, Any] = {}
+
+
+@router.post("/actions/run")
+async def run_action(req: ApprovedAction, x_user_token: Annotated[str, Header()] = "") -> dict:
+    """Carry out a write the teacher approved in the chat (a voice-call proposal).
+
+    tarklo-server calls this once the teacher presses Approve on the card; it runs as the teacher.
+    Answers {"ok": true, "result"} or {"ok": false, "error"}.
+    """
+    result = await teacher_tools.run_approved(req.action, req.args, x_user_token)
+    if isinstance(result, dict) and result.get("error"):
+        return {"ok": False, "error": str(result["error"])}
+    return {"ok": True, "result": result}
 
 
 def _token_ok(given: str | None) -> bool:

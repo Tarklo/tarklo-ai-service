@@ -58,6 +58,75 @@ def test_event_messages_tools():
     ]
 
 
+def _event(role: str, *parts: types.Part) -> Event:
+    return Event(author="z", content=types.Content(role=role, parts=list(parts)))
+
+
+def test_a_slow_tool_says_it_is_working_and_its_step_comes_when_it_returns():
+    start = _event(
+        "model", types.Part(function_call=types.FunctionCall(name="make_practice_set", args={}))
+    )
+    assert live.event_messages(start) == [{"type": "working", "tool": "make_practice_set"}]
+
+    done = _event(
+        "user",
+        types.Part(
+            function_response=types.FunctionResponse(
+                name="make_practice_set", response={"questions": []}
+            )
+        ),
+    )
+    assert live.event_messages(done) == [{"type": "step", "text": "Built a practice set"}]
+
+    items = [
+        {
+            "number": 1,
+            "text": "V = I × R. Find V.",
+            "points": 1,
+            "difficulty": "easy",
+            "type": "nat",
+        }
+    ]
+    with_card = _event(
+        "user",
+        types.Part(
+            function_response=types.FunctionResponse(
+                name="make_practice_set",
+                response={"questions": [], "card": {"kind": "questions", "items": items}},
+            )
+        ),
+    )
+    assert live.event_messages(with_card) == [
+        {"type": "step", "text": "Built a practice set"},
+        {"type": "card", "kind": "questions", "items": items},
+    ]
+
+
+def test_an_add_step_in_the_same_turn_as_a_slow_tool_is_not_sent_early():
+    # The model announcing "Built a practice set" before it is built was the premature tick.
+    both = _event(
+        "model",
+        types.Part(
+            function_call=types.FunctionCall(name="add_step", args={"text": "Built a practice set"})
+        ),
+        types.Part(function_call=types.FunctionCall(name="make_practice_set", args={})),
+    )
+    assert live.event_messages(both) == [{"type": "working", "tool": "make_practice_set"}]
+
+    later = _event(
+        "model",
+        types.Part(
+            function_call=types.FunctionCall(name="add_step", args={"text": "Picked 8 questions"})
+        ),
+    )
+    assert live.event_messages(later) == [{"type": "step", "text": "Picked 8 questions"}]
+
+
+def test_quick_lookups_keep_their_step_at_the_call():
+    ev = _event("model", types.Part(function_call=types.FunctionCall(name="list_classes", args={})))
+    assert live.event_messages(ev) == [{"type": "step", "text": "Looked up your classes"}]
+
+
 def test_live_run_config_is_audio_with_transcripts():
     cfg = live.live_run_config()
     assert cfg.response_modalities == [types.Modality.AUDIO]

@@ -329,6 +329,5 @@ register_step_labels(
         "student_report": "Read the student's report",
         "list_doubt_groups": "Read the open doubts",
         "home_today": "Checked your day",
-        "make_practice_set": "Built a practice set",
     }
 )

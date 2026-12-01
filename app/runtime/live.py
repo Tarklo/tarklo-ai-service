@@ -22,7 +22,7 @@ from google.genai import types
 from app.providers.specs import ProviderError
 from app.runtime import pending
 from app.runtime.runner import APP_NAME, runner_for, sessions
-from app.runtime.sse import tool_payloads
+from app.runtime.sse import slow_calls, tool_payloads
 from app.tools.confirm import PENDING
 from app.tools.server import USER_TOKEN
 
@@ -59,6 +59,10 @@ def event_messages(event: Event) -> list[bytes | dict[str, Any]]:
                 out.append(blob.data)
     for name, data in tool_payloads(event):
         out.append({"type": name, **data})
+    # A slow tool has started: tell the client so it can say Zuro is working (the voice goes quiet
+    # while it runs). It is cleared by the next step, card, confirmation, speech or turn end.
+    for tool in slow_calls(event):
+        out.append({"type": "working", "tool": tool})
     if event.interrupted:
         out.append({"type": "interrupted"})
     if event.turn_complete:

@@ -75,7 +75,13 @@ Service → client:
 - text frames:
   - `{"type": "transcript_in", "text", "final": bool}`: what the teacher said
   - `{"type": "transcript_out", "text", "final": bool}`: what Zuro is saying
-  - `{"type": "step", "text"}`, `{"type": "card", "kind", "items"}`
+  - `{"type": "transcript_out", "final": true}` carries the whole utterance: it repeats what the partial
+    fragments already said, so a client replaces the open line with it instead of appending
+  - `{"type": "step", "text"}`, `{"type": "card", "kind", "items"}`. A slow tool's step ("Built a
+    practice set") is sent when the tool returns, not when it starts
+  - `{"type": "working", "tool"}`: a slow tool (`make_practice_set`, the specialist agents) has started
+    and the voice goes quiet until it returns. Clear it on the next step, card, needs_confirmation,
+    transcript_out, interrupted, error or turn_complete. Live only; never in the text stream
   - `{"type": "needs_confirmation", "actionId", "readBack"}`
   - `{"type": "interrupted"}`: stop playback now (the teacher barged in)
   - `{"type": "turn_complete"}`: Zuro finished this turn

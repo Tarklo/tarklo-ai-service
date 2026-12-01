@@ -27,9 +27,22 @@ log = logging.getLogger(__name__)
 # having to call add_step for every lookup. Tools add entries via register_step_labels.
 STEP_LABELS: dict[str, str] = {}
 
+# Tools that take a while (they call models). Their step is sent when the result arrives, so the
+# teacher never sees "Built a practice set" ticked while it is still being built.
+SLOW_TOOLS: set[str] = set()
 
-def register_step_labels(labels: dict[str, str]) -> None:
+
+def register_step_labels(labels: dict[str, str], *, slow: bool = False) -> None:
+    """Add step text for tools. slow=True: the step is sent after the tool returns, and live voice
+    tells the client the tool is working while it runs."""
     STEP_LABELS.update(labels)
+    if slow:
+        SLOW_TOOLS.update(labels)
+
+
+def slow_calls(event: Event) -> list[str]:
+    """The slow tools this event starts, in order."""
+    return [c.name for c in event.get_function_calls() if c.name in SLOW_TOOLS]
 
 
 def sse(event: str, data: dict[str, Any]) -> str:
@@ -45,16 +58,29 @@ def _text(event: Event) -> str:
 def tool_payloads(event: Event) -> list[tuple[str, dict[str, Any]]]:
     """The step, card and needs_confirmation payloads in one event (shared with live voice)."""
     out: list[tuple[str, dict[str, Any]]] = []
+    # A model that calls add_step in the same breath as a slow tool is announcing work that has not
+    # happened yet. The tool's own step comes when it returns, so drop the early one.
+    early_steps = not slow_calls(event)
     for call in event.get_function_calls():
         args = dict(call.args or {})
         if call.name == "add_step":
-            out.append(("step", {"text": str(args.get("text", ""))}))
+            if early_steps and args.get("text"):
+                out.append(("step", {"text": str(args["text"])}))
         elif call.name == "show_card":
             out.append(("card", {"kind": args.get("kind"), "items": args.get("items", [])}))
-        elif call.name in STEP_LABELS:
+        elif call.name in STEP_LABELS and call.name not in SLOW_TOOLS:
             out.append(("step", {"text": STEP_LABELS[call.name]}))
     for resp in event.get_function_responses():
         body = resp.response if isinstance(resp.response, dict) else {}
+        if resp.name in SLOW_TOOLS:
+            out.append(("step", {"text": STEP_LABELS[resp.name]}))
+            # What a slow tool made (a practice set) goes on screen as soon as it exists, so the
+            # teacher can look at it before saying yes, whether or not the model calls show_card.
+            card = body.get("card")
+            if isinstance(card, dict) and card.get("items"):
+                out.append(
+                    ("card", {"kind": card.get("kind", "questions"), "items": card["items"]})
+                )
         if body.get("status") == "needs_confirmation":
             out.append(
                 (

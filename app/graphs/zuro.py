@@ -58,7 +58,9 @@ register_step_labels(
         "notes": "Drafted a note",
         "mistakes": "Looked at where marks went",
         "attendance": "Matched names to the class list",
-    }
+        "make_practice_set": "Built a practice set",
+    },
+    slow=True,
 )
 
 
